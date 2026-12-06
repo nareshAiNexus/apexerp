@@ -1,8 +1,8 @@
 /**
- * NewConversationDialog — searchable employee directory for starting DMs or groups.
+ * NewConversationDialog — searchable command palette style modal for starting DMs or channels.
  */
 import { useState, useMemo } from 'react'
-import { X, Search, Users, MessageSquare } from 'lucide-react'
+import { X, Search, Hash, MessageSquare, Users } from 'lucide-react'
 import { useChat } from '../../lib/ChatContext'
 import { useAuth } from '../../lib/AuthContext'
 
@@ -12,7 +12,7 @@ function presenceColor(s: PresenceStatus) {
   return s === 'online' ? '#22c55e' : s === 'on_leave' ? '#f59e0b' : '#9ca3af'
 }
 
-function Avatar({ emp, size = 36 }: { emp: any; size?: number }) {
+function Avatar({ emp, size = 32 }: { emp: any; size?: number }) {
   const initials = `${emp?.first_name?.[0] || ''}${emp?.last_name?.[0] || ''}`.toUpperCase()
   const colors = ['#7c3aed','#2563eb','#0891b2','#059669','#d97706','#dc2626','#db2777']
   const idx = (emp?.first_name?.charCodeAt(0) || 0) % colors.length
@@ -28,195 +28,211 @@ function Avatar({ emp, size = 36 }: { emp: any; size?: number }) {
 
 export function NewConversationDialog({ onClose }: { onClose: () => void }) {
   const { user } = useAuth()
-  const { employees, presence, createConversation, openPopover } = useChat()
+  const { employees, presence, conversations, createConversation, openPopover, setSelectedConvId, loadMessages } = useChat()
 
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
-  const [groupName, setGroupName] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [mode, setMode] = useState<'search' | 'create_channel'>('search')
+  
+  // Create channel state
+  const [channelName, setChannelName] = useState('')
+  const [parentId, setParentId] = useState<string>('') // empty string for top level
 
   const others = employees.filter(e => e.id !== user?.id)
+  const channels = conversations.filter(c => c.type === 'group')
 
-  const filtered = useMemo(() =>
+  const filteredEmployees = useMemo(() =>
     others.filter(e =>
       `${e.first_name} ${e.last_name} ${e.email || ''}`.toLowerCase().includes(search.toLowerCase())
     ),
     [others, search]
   )
+  
+  const filteredChannels = useMemo(() => 
+    channels.filter(c => c.name?.toLowerCase().includes(search.toLowerCase())),
+    [channels, search]
+  )
 
-  const isGroup = selected.length > 1
-
-  const toggle = (id: string) => {
-    setSelected(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    )
+  const handleSelectDm = async (userId: string) => {
+    onClose()
+    await openPopover(userId)
   }
 
-  const handleStart = async () => {
-    if (selected.length === 0) return
-    setLoading(true)
+  const handleSelectChannel = async (id: string) => {
+    setSelectedConvId(id)
+    await loadMessages(id)
+    onClose()
+  }
+
+  const handleCreateChannel = async () => {
+    if (!channelName.trim()) return
+    
+    // Instead of directly using API from fetch, we can use createConversation.
+    // However, createConversation in chatContext expects (members: string[], name?: string)
+    // and doesn't support parent_id currently directly. Let's do a direct fetch here to support it.
+    
     try {
-      if (selected.length === 1) {
-        // Open DM popover
-        onClose()
-        await openPopover(selected[0])
-      } else {
-        // Create group
-        const name = groupName.trim() || selected.map(id => {
-          const e = employees.find(e => e.id === id)
-          return e?.first_name || ''
-        }).join(', ')
-        await createConversation(selected, name)
+      const res = await fetch('/api/chat/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          userId: user?.id, 
+          members: [user?.id], // initial member is creator
+          name: channelName.trim(), 
+          type: 'group',
+          parent_id: parentId || null
+        }),
+      })
+      
+      if (res.ok) {
+        const data = await res.json()
+        setSelectedConvId(data.id)
+        await loadMessages(data.id)
         onClose()
       }
-    } finally {
-      setLoading(false)
+    } catch (e) {
+      console.error(e)
     }
   }
 
+  if (mode === 'create_channel') {
+    return (
+      <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div className="bg-white rounded-lg w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+            <h2 className="text-lg font-bold text-gray-900">Create Channel</h2>
+            <button className="text-gray-400 hover:text-gray-600" onClick={onClose}><X size={20}/></button>
+          </div>
+          
+          <div className="p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Channel Name</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold">#</span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={channelName}
+                  onChange={e => setChannelName(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+                  className="w-full bg-gray-100 rounded-md py-2.5 pl-8 pr-3 text-sm text-gray-900 outline-none focus:ring-2 ring-blue-500/50"
+                  placeholder="new-channel"
+                />
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Nest Under (Optional)</label>
+              <select
+                value={parentId}
+                onChange={e => setParentId(e.target.value)}
+                className="w-full bg-gray-100 rounded-md py-2.5 px-3 text-sm text-gray-900 outline-none focus:ring-2 ring-blue-500/50 appearance-none"
+              >
+                <option value="">-- Top Level --</option>
+                {channels.filter(c => !c.parent_id).map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          
+          <div className="px-6 py-4 bg-gray-50 flex justify-end gap-2 border-t border-gray-200">
+            <button onClick={() => setMode('search')} className="px-4 py-2 text-sm font-medium text-gray-700 hover:underline">Cancel</button>
+            <button 
+              onClick={handleCreateChannel}
+              disabled={!channelName.trim()}
+              className="px-4 py-2 bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-medium rounded transition-colors disabled:opacity-50"
+            >
+              Create Channel
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Command palette mode
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.35)' }}>
-      <div
-        className="relative flex flex-col rounded-2xl overflow-hidden"
-        style={{
-          width: 440,
-          maxHeight: '85vh',
-          background: '#fff',
-          border: '1px solid var(--border)',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div>
-            <h2 className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>New Message</h2>
-            <p className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>Start a DM or create a group</p>
-          </div>
-          <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" onClick={onClose}>
-            <X size={16} style={{ color: 'var(--text-secondary)' }} />
-          </button>
+    <div className="fixed inset-0 z-[300] flex items-start justify-center pt-24 bg-black/50 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-lg w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[70vh] animate-in fade-in zoom-in-95 duration-200">
+        
+        {/* Search Header */}
+        <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
+          <Search size={20} className="text-gray-400" />
+          <input
+            type="text"
+            className="flex-1 text-lg bg-transparent outline-none text-gray-900 placeholder-gray-400"
+            placeholder="Where would you like to go?"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            autoFocus
+          />
+          <button className="text-gray-400 hover:text-gray-600 bg-gray-100 p-1 rounded" onClick={onClose}><X size={16}/></button>
         </div>
 
-        {/* Search */}
-        <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)' }}>
-            <Search size={14} style={{ color: 'var(--text-tertiary)' }} />
-            <input
-              type="text"
-              className="flex-1 text-sm bg-transparent outline-none"
-              style={{ color: 'var(--text-primary)' }}
-              placeholder="Search people…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              autoFocus
-            />
-          </div>
-        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {search && filteredChannels.length === 0 && filteredEmployees.length === 0 && (
+            <div className="py-12 text-center text-gray-400">No results found for "{search}"</div>
+          )}
 
-        {/* Selected chips */}
-        {selected.length > 0 && (
-          <div className="px-4 py-2 flex flex-wrap gap-1.5 border-b" style={{ borderColor: 'var(--border)' }}>
-            {selected.map(id => {
-              const e = employees.find(e => e.id === id)
-              return (
-                <span
-                  key={id}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
-                  style={{ background: '#111827', color: '#fff' }}
+          {/* Channels */}
+          {filteredChannels.length > 0 && (
+            <div className="mb-4">
+              <div className="px-3 py-1.5 text-xs font-bold text-gray-400 uppercase tracking-wider">Channels</div>
+              {filteredChannels.map(c => (
+                <button
+                  key={c.id}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-gray-100 transition-colors text-left group"
+                  onClick={() => handleSelectChannel(c.id)}
                 >
-                  {e?.first_name} {e?.last_name}
-                  <button onClick={() => toggle(id)} className="opacity-70 hover:opacity-100">
-                    <X size={10} />
-                  </button>
-                </span>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Group name input (when multiple selected) */}
-        {isGroup && (
-          <div className="px-4 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-            <input
-              type="text"
-              className="w-full px-3 py-1.5 text-sm rounded-lg"
-              style={{
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-                outline: 'none',
-              }}
-              placeholder="Group name (optional)…"
-              value={groupName}
-              onChange={e => setGroupName(e.target.value)}
-            />
-          </div>
-        )}
-
-        {/* Employee list */}
-        <div className="flex-1 overflow-y-auto">
-          {filtered.length === 0 && (
-            <div className="px-4 py-8 text-center text-sm" style={{ color: 'var(--text-tertiary)' }}>
-              No people found
+                  <Hash size={20} className="text-gray-400 group-hover:text-gray-600" />
+                  <span className="font-medium text-gray-900">
+                    {c.parent_id ? `${channels.find(p => p.id === c.parent_id)?.name} > ${c.name}` : c.name}
+                  </span>
+                </button>
+              ))}
             </div>
           )}
-          {filtered.map(emp => {
-            const status = (presence[emp.id] || 'offline') as PresenceStatus
-            const isSelected = selected.includes(emp.id)
-            return (
-              <button
-                key={emp.id}
-                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors text-left"
-                onClick={() => toggle(emp.id)}
-              >
-                <div className="relative flex-shrink-0">
-                  <Avatar emp={emp} size={36} />
-                  <span
-                    className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white"
-                    style={{ background: presenceColor(status) }}
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>
-                    {emp.first_name} {emp.last_name}
-                  </div>
-                  <div className="text-[11px] truncate" style={{ color: 'var(--text-tertiary)' }}>
-                    {emp.department} {emp.role ? `· ${emp.role}` : ''}
-                  </div>
-                </div>
-                {/* Checkbox */}
-                <div
-                  className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-all"
-                  style={{
-                    border: isSelected ? '2px solid #111827' : '2px solid var(--border-strong)',
-                    background: isSelected ? '#111827' : 'transparent',
-                  }}
-                >
-                  {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
-                </div>
-              </button>
-            )
-          })}
+
+          {/* Users */}
+          {filteredEmployees.length > 0 && (
+            <div>
+              <div className="px-3 py-1.5 text-xs font-bold text-gray-400 uppercase tracking-wider">People</div>
+              {filteredEmployees.map(emp => {
+                const status = (presence[emp.id] || 'offline') as PresenceStatus
+                return (
+                  <button
+                    key={emp.id}
+                    className="w-full flex items-center gap-3 px-3 py-2 rounded-md hover:bg-gray-100 transition-colors text-left"
+                    onClick={() => handleSelectDm(emp.id)}
+                  >
+                    <div className="relative flex-shrink-0">
+                      <Avatar emp={emp} size={28} />
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white" style={{ background: presenceColor(status) }} />
+                    </div>
+                    <div className="flex-1 flex items-baseline gap-2 truncate">
+                      <span className="font-medium text-gray-900">{emp.first_name} {emp.last_name}</span>
+                      <span className="text-xs text-gray-400">{emp.email}</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Footer */}
-        <div className="px-4 py-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border)', background: 'var(--sidebar-bg)' }}>
-          <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-            {selected.length === 0 ? 'Select people to message' : isGroup ? `${selected.length} people selected — group` : '1 person selected — DM'}
-          </span>
-          <button
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium transition-all"
-            style={{
-              background: selected.length > 0 ? '#111827' : 'var(--bg-hover)',
-              color: selected.length > 0 ? '#fff' : 'var(--text-tertiary)',
-            }}
-            disabled={selected.length === 0 || loading}
-            onClick={handleStart}
+        {/* Footer actions */}
+        <div className="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center gap-4 text-sm text-gray-600">
+          <button 
+            className="flex items-center gap-1.5 hover:text-blue-600 hover:underline"
+            onClick={() => setMode('create_channel')}
           >
-            {isGroup ? <Users size={14} /> : <MessageSquare size={14} />}
-            {loading ? 'Opening…' : isGroup ? 'Create group' : 'Open DM'}
+            <Hash size={14} className="text-[#5865F2]" /> Create Channel
           </button>
+          <span className="text-gray-300">|</span>
+          <span className="text-xs text-gray-400">
+            <span className="font-bold">TIP</span> — search for people and channels
+          </span>
         </div>
+
       </div>
     </div>
   )

@@ -73,7 +73,7 @@ export function TimePicker({ value, onChange, label }: Props) {
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-2 z-[60] bg-white rounded-xl border border-gray-200 shadow-xl p-4 w-[240px]">
+        <div className="absolute top-full right-0 mt-2 z-[60] bg-white rounded-xl border border-gray-200 shadow-xl p-4 w-[240px]">
           <h3 className="text-center font-semibold text-sm mb-4 text-gray-800">Time</h3>
           <div className="border-b border-gray-100 mb-4 -mx-4" />
 

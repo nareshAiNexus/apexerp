@@ -33,6 +33,8 @@ export interface Conversation {
   type: 'dm' | 'group'
   name: string | null
   avatar_url?: string | null
+  parent_id?: string | null
+  description?: string | null
   created_at: string
   last_message: string | null
   last_message_at: string | null

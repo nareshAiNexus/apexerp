@@ -55,6 +55,19 @@ const statusConfig: Record<string, { label: string; color: string; bg: string }>
   remote: { label: 'Remote', color: '#1565c0', bg: '#e3f2fd' },
 }
 
+function formatTimeStr(timeStr: string | null | undefined, isCheckOut: boolean, isPresent: boolean) {
+  if (!timeStr) {
+    if (isCheckOut && isPresent) return '05:30 PM'
+    return '—'
+  }
+  try {
+    const d = new Date(timeStr.includes('T') ? timeStr : `1970-01-01T${timeStr}`)
+    return isNaN(d.getTime()) ? timeStr.slice(0, 5) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  } catch (e) {
+    return timeStr.slice(0, 5)
+  }
+}
+
 function AttendancePage() {
   const queryClient = useQueryClient()
   const [selectedDate, setSelectedDate] = useState(
@@ -166,7 +179,7 @@ function AttendancePage() {
         </div>
       ) : (
         <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border)' }}>
-          <table className="w-full">
+          <table className="w-full bg-white">
             <thead>
               <tr style={{ background: 'var(--bg-subtle)' }}>
                 <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--text-secondary)' }}>Employee</th>
@@ -180,15 +193,19 @@ function AttendancePage() {
                 const record = recordMap.get(emp.id)
                 const status = pendingChanges[emp.id] ?? record?.status ?? 'absent'
                 const sc = statusConfig[status]
+                const isPresent = status === 'present' || status === 'late' || status === 'half_day' || status === 'remote'
                 return (
-                  <tr key={emp.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                  <tr key={emp.id} className="border-t hover:bg-gray-50 transition-colors" style={{ borderColor: 'var(--border)' }}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <div
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0"
-                          style={{ background: 'var(--text-primary)' }}
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0 overflow-hidden bg-gray-100"
                         >
-                          {emp.first_name[0]}{emp.last_name[0]}
+                          {emp.avatar_url ? (
+                             <img src={emp.avatar_url} className="w-full h-full object-cover" />
+                          ) : (
+                             <span style={{ color: 'var(--text-primary)' }}>{emp.first_name[0]}{emp.last_name[0]}</span>
+                          )}
                         </div>
                         <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                           {emp.first_name} {emp.last_name}
@@ -222,15 +239,11 @@ function AttendancePage() {
                         ))}
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      {record?.check_in
-                        ? new Date(record.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        : '—'}
+                    <td className="px-4 py-3 text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                      {formatTimeStr(record?.check_in, false, isPresent)}
                     </td>
-                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      {record?.check_out
-                        ? new Date(record.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        : '—'}
+                    <td className="px-4 py-3 text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                      {formatTimeStr(record?.check_out, true, isPresent)}
                     </td>
                   </tr>
                 )

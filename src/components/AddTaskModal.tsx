@@ -9,6 +9,7 @@ import { TimePicker } from './TimePicker'
 type Props = {
   employee: AuthUser
   initialDate?: Date
+  projectId?: string
   onClose: () => void
   onSaved: () => void
 }
@@ -20,7 +21,7 @@ function toISO(d: Date) {
   return `${y}-${m}-${date}`
 }
 
-export function AddTaskModal({ employee, initialDate, onClose, onSaved }: Props) {
+export function AddTaskModal({ employee, initialDate, projectId, onClose, onSaved }: Props) {
   const startISO = initialDate ? toISO(initialDate) : toISO(new Date())
   
   const [taskTitle, setTaskTitle] = useState('')
@@ -59,9 +60,9 @@ export function AddTaskModal({ employee, initialDate, onClose, onSaved }: Props)
       
       // Create single task with assignees array
       const taskRow = await dbQuery(
-        `INSERT INTO tasks (employee_id, title, description, due_date, due_time, assignees)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [employee.id, taskTitle, reason || null, taskDate, timeStr, assignees]
+        `INSERT INTO tasks (employee_id, title, description, due_date, due_time, assignees, project_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [employee.id, taskTitle, reason || null, taskDate, timeStr, assignees, projectId || null]
       )
 
       // Notify tagged employees (excluding self)

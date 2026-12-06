@@ -7,7 +7,7 @@
  */
 import { useState, useEffect } from 'react'
 import { Link, useRouterState, useRouter } from '@tanstack/react-router'
-import { LayoutDashboard, Users, CalendarCheck, Package, Wallet, CalendarOff, FileText, LogOut, Ticket, CheckSquare, ClipboardCheck, MessageSquare } from 'lucide-react'
+import { LayoutDashboard, Users, Contact, CalendarCheck, Package, Wallet, CalendarOff, FileText, LogOut, Ticket, CheckSquare, ClipboardCheck, MessageSquare, Briefcase } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../lib/AuthContext'
 import { NotificationBell } from './NotificationBell'
@@ -17,7 +17,9 @@ import { useChat } from '../lib/ChatContext'
 
 const ADMIN_NAV = [
   { to: '/',           label: 'Dashboard',    icon: LayoutDashboard },
+  { to: '/projects',   label: 'Projects',     icon: Briefcase },
   { to: '/employees',  label: 'Employees',    icon: Users },
+  { to: '/contacts',   label: 'Contacts',     icon: Contact },
   { to: '/attendance', label: 'Attendance',   icon: CalendarCheck },
   { to: '/inventory',  label: 'Inventory',    icon: Package },
   { to: '/audits',     label: 'Audits',       icon: ClipboardCheck },
@@ -31,6 +33,7 @@ const ADMIN_NAV = [
 
 const USER_NAV = [
   { to: '/',         label: 'My Calendar', icon: LayoutDashboard },
+  { to: '/projects', label: 'Projects',    icon: Briefcase },
   { to: '/policies', label: 'Policies',    icon: FileText },
   { to: '/tickets',  label: 'My Tickets',  icon: Ticket },
   { to: '/tasks',    label: 'Tasks',       icon: CheckSquare },

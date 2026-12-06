@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, Users } from 'lucide-react'
+import { Search, Users, Briefcase, Mail, Phone, Clock } from 'lucide-react'
 import { dbQuery } from '../lib/dbClient'
 import { Link } from '@tanstack/react-router'
 
@@ -16,6 +16,8 @@ type EmployeePresence = {
   id: string
   first_name: string
   last_name: string
+  email: string | null
+  phone: string | null
   department: string | null
   role: string | null
   avatar_url: string | null
@@ -43,7 +45,7 @@ function initials(first: string, last: string) {
 }
 
 /** Deterministic bg color based on name. */
-const AVATAR_COLORS = ['#d0e4f7', '#d4edda', '#f5e6d3', '#e8d5f5', '#fde8e8', '#d5f0f0']
+const AVATAR_COLORS = ['#3b5998', '#d9534f', '#5bc0de', '#f0ad4e', '#5cb85c', '#6f42c1', '#17a2b8', '#e83e8c']
 function avatarBg(id: string) {
   let hash = 0
   for (let i = 0; i < id.length; i++) hash = id.charCodeAt(i) + (hash << 5) - hash
@@ -53,44 +55,78 @@ function avatarBg(id: string) {
 // ─── Employee Card ────────────────────────────────────────────────────────────
 
 function EmployeeCard({ emp }: { emp: EmployeePresence }) {
-  const badge = presenceBadge(emp.attendance_status)
+  const isOnline = emp.present
+  
+  const firstInitial = (emp.first_name?.[0] || 'A').toUpperCase()
 
   return (
     <div
-      className="p-4 rounded-xl border flex flex-col gap-3 slide-up"
-      style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+      className="flex flex-row border slide-up bg-white relative shadow-sm hover:border-gray-400 cursor-pointer transition-colors"
+      style={{ borderColor: 'var(--border)', width: '364px', height: '156px' }}
     >
-      {/* Avatar + presence badge */}
-      <div className="flex items-start justify-between">
-        <div
-          className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold"
-          style={{ background: avatarBg(emp.id), color: '#444' }}
-        >
-          {initials(emp.first_name, emp.last_name)}
-        </div>
-        <span
-          className="text-[10px] px-2 py-0.5 rounded-full font-medium"
-          style={{ background: badge.bg, color: badge.color }}
-        >
-          {badge.label}
-        </span>
+      {/* Left Avatar Section */}
+      <div 
+        className="w-[103px] h-full flex-shrink-0 flex items-center justify-center text-5xl text-white font-light border-r overflow-hidden"
+        style={{ background: avatarBg(emp.id), borderColor: 'var(--border)' }}
+      >
+        {emp.avatar_url ? (
+          <img 
+            src={emp.avatar_url} 
+            alt="avatar" 
+            className="w-full h-full object-cover" 
+            style={{ imageRendering: 'high-quality', transform: 'translateZ(0)' }} 
+          />
+        ) : (
+          firstInitial
+        )}
       </div>
 
-      {/* Name + role */}
-      <div>
-        <p className="text-sm font-medium leading-tight" style={{ color: 'var(--text-primary)' }}>
-          {emp.first_name} {emp.last_name}
-        </p>
-        {emp.role && (
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            {emp.role}
-          </p>
-        )}
-        {emp.department && (
-          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
-            {emp.department}
-          </p>
-        )}
+      {/* Right Content Section */}
+      <div className="flex-1 p-2 pl-3 flex flex-col relative">
+        <div className="pr-6">
+          <h3 className="font-medium text-[14px] text-gray-900 truncate mb-2">
+            {emp.first_name} {emp.last_name}
+          </h3>
+
+          <div className="space-y-1.5 text-[13px] text-gray-600">
+            {emp.role && (
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Briefcase size={14} className="text-[#714B67] flex-shrink-0" />
+                <span className="truncate">{emp.role}</span>
+              </div>
+            )}
+            {emp.email && (
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Mail size={14} className="text-[#714B67] flex-shrink-0" />
+                <span className="truncate">{emp.email}</span>
+              </div>
+            )}
+            {emp.phone && (
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <Phone size={14} className="text-[#714B67] flex-shrink-0" />
+                <span className="truncate">{emp.phone}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full shadow-sm" style={{ background: isOnline ? '#22c55e' : '#9ca3af' }} />
+
+        <div className="mt-auto flex items-center justify-between">
+          <div className="flex gap-1 flex-wrap">
+            {emp.department ? (
+               <span className="inline-block px-2 py-0.5 text-[11px] font-medium bg-teal-100 text-teal-800 rounded-full truncate max-w-[100px]">
+                 {emp.department}
+               </span>
+            ) : <div />}
+          </div>
+          <div className="flex items-center gap-1.5">
+             <div className="w-5 h-5 bg-[#714B67] rounded-full flex items-center justify-center overflow-hidden border border-white shadow-sm">
+               <span className="text-[9px] font-bold text-white">M</span>
+             </div>
+             <Clock size={15} className="text-gray-400 hover:text-gray-600" />
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -108,7 +144,7 @@ export function AdminEmployeeDashboard() {
     queryFn: async () => {
       const rows = await dbQuery(
         `SELECT
-           e.id, e.first_name, e.last_name, e.department, e.role, e.avatar_url,
+           e.id, e.first_name, e.last_name, e.email, e.phone, e.department, e.role, e.avatar_url,
            a.status AS attendance_status
          FROM employees e
          LEFT JOIN attendance a
@@ -130,11 +166,12 @@ export function AdminEmployeeDashboard() {
 
   const filtered = search.trim()
     ? employees.filter(e =>
+        e.present &&
         `${e.first_name} ${e.last_name} ${e.department ?? ''} ${e.role ?? ''}`
           .toLowerCase()
           .includes(search.toLowerCase())
       )
-    : employees
+    : employees.filter(e => e.present)
 
   const { data: invMetrics } = useQuery({
     queryKey: ['admin-inventory-metrics'],
@@ -218,7 +255,7 @@ export function AdminEmployeeDashboard() {
           {search ? 'No employees match your search' : 'No active employees found'}
         </p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map(emp => (
             <EmployeeCard key={emp.id} emp={emp} />
           ))}

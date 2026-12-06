@@ -3,7 +3,7 @@
  * Shows message history for the selected conversation + composer.
  */
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
-import { Send, Pencil, Check, CheckCheck, X as XIcon, Users, Settings, AtSign } from 'lucide-react'
+import { Send, Pencil, Check, CheckCheck, X as XIcon, Users, Settings, AtSign, PlusCircle, Smile, Mic, Bell, Search } from 'lucide-react'
 import { useChat } from '../../lib/ChatContext'
 import { useAuth } from '../../lib/AuthContext'
 import { getChatSocket } from '../../lib/chat'
@@ -32,7 +32,7 @@ function Avatar({ emp, size = 32 }: { emp: any; size?: number }) {
 
 function formatTime(iso: string) {
   const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
 function formatDateDivider(iso: string) {
@@ -45,42 +45,14 @@ function formatDateDivider(iso: string) {
   return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
-/** Delivery status ticks: single grey tick (sent), double grey tick (delivered), double blue tick (read) */
-function MessageStatusTicks({ status }: { status?: 'sending' | 'sent' | 'delivered' | 'read' }) {
-  if (status === 'read') {
-    return (
-      <span title="Read" className="inline-flex items-center text-sky-500 flex-shrink-0">
-        <CheckCheck size={13} strokeWidth={2.5} />
-      </span>
-    )
-  }
-  if (status === 'delivered') {
-    return (
-      <span title="Delivered" className="inline-flex items-center text-gray-400 flex-shrink-0">
-        <CheckCheck size={13} strokeWidth={2.5} />
-      </span>
-    )
-  }
-  return (
-    <span title="Sent" className="inline-flex items-center text-gray-400 flex-shrink-0">
-      <Check size={13} strokeWidth={2.5} />
-    </span>
-  )
-}
-
-/** Render message text with highlighted @mentions */
-function renderMessageText(text: string, isMine: boolean) {
+function renderMessageText(text: string) {
   const parts = text.split(/(@[a-zA-Z0-9_\s]+?)(?=\s@|\s|$|[.,!?])/g)
   return parts.map((part, i) => {
     if (part.startsWith('@') && part.length > 1) {
       return (
         <span
           key={i}
-          className={`font-semibold px-1 py-0.5 rounded ${
-            isMine
-              ? 'bg-white/20 text-white'
-              : 'bg-violet-100 text-violet-700'
-          }`}
+          className="font-semibold bg-violet-100 text-violet-700 px-1 py-0.5 rounded cursor-pointer hover:bg-violet-200"
         >
           {part}
         </span>
@@ -95,7 +67,7 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
   const {
     selectedConvId, conversations, messages, employees,
     sendMessage, editMessage, loadMessages, markRead,
-    typingUsers, presence,
+    typingUsers, presence, updateConversation
   } = useChat()
 
   const [input, setInput] = useState('')
@@ -105,6 +77,12 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
   const [showMentions, setShowMentions] = useState(false)
   const [mentionQuery, setMentionQuery] = useState('')
   const [mentionIndex, setMentionIndex] = useState(0)
+  
+  const [descEdit, setDescEdit] = useState(false)
+  const [descInput, setDescInput] = useState('')
+
+  const [showEmojis, setShowEmojis] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -116,15 +94,16 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
   const otherMember = conv?.type === 'dm' ? conv.members?.find(m => m.id !== user?.id) : null
   const otherStatus = (presence[otherMember?.id || ''] || 'offline') as PresenceStatus
 
+  const parentConv = conv?.parent_id ? conversations.find(c => c.id === conv.parent_id) : null
+  
   const displayName = conv?.type === 'group'
-    ? (conv.name || `${conv.members?.length || 0} members`)
+    ? (conv.name || 'general')
     : (otherMember ? `${otherMember.first_name} ${otherMember.last_name}` : '…')
 
-  const displaySubtitle = conv?.type === 'group'
-    ? `${conv.members?.length || 0} members · ${conv.members?.filter(m => presence[m.id] === 'online').length || 0} online`
-    : (otherMember ? `${otherMember.department || ''} ${otherMember.role ? '· ' + otherMember.role : ''}`.trim() : '')
+  const channelPath = conv?.type === 'group' 
+    ? (parentConv ? `# ${parentConv.name || 'channel'} > ${displayName}` : `# ${displayName}`)
+    : displayName
 
-  // Mention suggestions from members or employees
   const mentionCandidates = useMemo(() => {
     const list = conv?.members && conv.members.length > 0
       ? conv.members.map(m => employees.find(e => e.id === m.id) || m)
@@ -140,19 +119,18 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
   useEffect(() => {
     if (!selectedConvId) return
     loadMessages(selectedConvId)
-  }, [selectedConvId]) // eslint-disable-line
+    setDescInput(conv?.description || '')
+  }, [selectedConvId, conv?.description])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [convMessages.length])
 
-  // Mark read strictly when user is ACTUALLY viewing and window is focused
   const tryMarkRead = useCallback(() => {
     if (!selectedConvId || convMessages.length === 0 || !user) return
     if (typeof document !== 'undefined') {
       if (document.visibilityState !== 'visible' || !document.hasFocus()) return
     }
-    // ONLY mark read up to the latest INCOMING message sent by someone else!
     const lastIncoming = [...convMessages].reverse().find(m => m.sender_id !== user.id)
     if (lastIncoming) {
       markRead(selectedConvId, lastIncoming.id)
@@ -163,7 +141,6 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
     tryMarkRead()
   }, [tryMarkRead])
 
-  // Window focus listener to mark read only when tab is brought to foreground
   useEffect(() => {
     const handleFocus = () => tryMarkRead()
     window.addEventListener('focus', handleFocus)
@@ -225,7 +202,6 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
     const val = e.target.value
     setInput(val)
 
-    // Check for @mention trigger (only matches @ followed by word chars, closes on space)
     const cursor = e.target.selectionStart
     const textBefore = val.slice(0, cursor)
     const match = textBefore.match(/@([a-zA-Z0-9_]{0,20})$/)
@@ -238,7 +214,6 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
     }
 
     if (!selectedConvId || !user) return
-    // Typing indicator
     const socket = getChatSocket(user.id)
     socket.emit('typing:start', { conversationId: selectedConvId })
     clearTimeout(typingTimeout.current)
@@ -255,11 +230,38 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
   }
   const cancelEdit = () => { setEditingId(null); setEditBody('') }
 
+  const handleDescSave = async () => {
+    if (selectedConvId) {
+      await updateConversation(selectedConvId, { description: descInput } as any) // Need any because chat.ts types might not be perfectly aligned with update function yet
+    }
+    setDescEdit(false)
+  }
+
+  const startRecording = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      alert("Speech recognition is not supported in this browser.")
+      return
+    }
+    if (isRecording) return // prevent double start
+    const recognition = new SpeechRecognition()
+    recognition.continuous = false
+    recognition.interimResults = false
+    recognition.onstart = () => setIsRecording(true)
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript
+      setInput(prev => prev + (prev ? ' ' : '') + transcript)
+      setIsRecording(false)
+    }
+    recognition.onerror = () => setIsRecording(false)
+    recognition.onend = () => setIsRecording(false)
+    recognition.start()
+  }
+
   const typingInConv = (typingUsers[selectedConvId || ''] || [])
     .filter(id => id !== user?.id)
     .map(id => employees.find(e => e.id === id)?.first_name || 'Someone')
 
-  // Group messages by date
   type MsgGroup = { date: string; items: ChatMessage[] }
   const grouped = convMessages.reduce<MsgGroup[]>((acc, msg) => {
     const date = new Date(msg.created_at).toDateString()
@@ -271,225 +273,152 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
 
   if (!selectedConvId) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: 'var(--bg-subtle)' }}>
-          <Users size={24} style={{ color: 'var(--text-tertiary)' }} />
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-white">
+        <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-gray-50 border">
+          <Users size={24} className="text-gray-400" />
         </div>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Select a conversation to start messaging</p>
+        <p className="text-sm text-gray-500">Select a channel or message to start chatting</p>
       </div>
     )
   }
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-white">
       {/* Thread Header */}
-      <div
-        className="px-5 py-3 border-b flex items-center gap-3 flex-shrink-0"
-        style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
-      >
-        {conv?.type === 'dm' && otherMember && (
-          <div className="relative flex-shrink-0">
-            <Avatar emp={employees.find(e => e.id === otherMember.id) || otherMember} size={36} />
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white" style={{ background: presenceColor(otherStatus) }} />
-          </div>
-        )}
-        {conv?.type === 'group' && (
-          <div
-            onClick={() => setShowGroupEdit(true)}
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity border"
-            style={{ background: '#ede9fe', color: '#7c3aed', borderColor: '#ddd6fe' }}
-            title="Click to edit group details"
-          >
-            {conv.avatar_url ? (
-              <span className="text-base">{conv.avatar_url}</span>
-            ) : (
-              <span>{(conv.name || 'G')[0].toUpperCase()}</span>
-            )}
-          </div>
-        )}
-
-        <div
-          className={`flex-1 min-w-0 ${conv?.type === 'group' ? 'cursor-pointer group/title' : ''}`}
-          onClick={() => {
-            if (conv?.type === 'group') setShowGroupEdit(true)
-          }}
-        >
-          <div className="flex items-center gap-1.5">
-            <h2 className="font-semibold text-sm truncate" style={{ color: 'var(--text-primary)' }}>
-              {displayName}
-            </h2>
-            {conv?.type === 'group' && (
-              <span className="opacity-0 group-hover/title:opacity-100 transition-opacity text-xs text-gray-400">
-                <Pencil size={11} />
+      <div className="h-12 border-b flex items-center justify-between px-4 flex-shrink-0 bg-white" style={{ borderColor: 'var(--border)' }}>
+        <div className="flex items-center gap-3 min-w-0">
+          <h2 className="font-bold text-sm text-gray-900 truncate flex items-center gap-2">
+            {conv?.type === 'group' ? (
+              <span className="flex items-center gap-1.5">
+                <span className="text-green-500 font-black">#</span> 
+                {conv?.parent_id ? `${parentConv?.name} > ${conv.name}` : conv.name}
               </span>
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Avatar emp={otherMember} size={24} />
+                  <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full border-2 border-white" style={{ background: presenceColor(otherStatus) }} />
+                </div>
+                <span>{displayName}</span>
+              </div>
             )}
-          </div>
-          {displaySubtitle && (
-            <p className="text-[11px] truncate" style={{ color: 'var(--text-tertiary)' }}>{displaySubtitle}</p>
+          </h2>
+          
+          <div className="h-4 w-px bg-gray-300 mx-1"></div>
+          
+          {descEdit ? (
+            <input 
+              autoFocus
+              className="text-xs text-gray-600 bg-gray-50 px-2 py-0.5 rounded outline-none border border-gray-200"
+              value={descInput}
+              onChange={e => setDescInput(e.target.value)}
+              onBlur={handleDescSave}
+              onKeyDown={e => e.key === 'Enter' && handleDescSave()}
+              placeholder="Add a description"
+            />
+          ) : (
+            <span 
+              className="text-xs text-gray-400 cursor-pointer hover:text-gray-600 truncate max-w-sm"
+              onClick={() => setDescEdit(true)}
+            >
+              {conv?.description || 'Add a description'}
+            </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {conv?.type === 'group' && (
-            <button
-              onClick={() => setShowGroupEdit(true)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border hover:bg-gray-50 transition-colors flex items-center gap-1.5"
-              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-              title="Edit Group"
-            >
-              <Settings size={13} />
-              <span>Edit Group</span>
-            </button>
-          )}
-          {onShowMemberInfo && (
-            <button
-              className="text-[11px] px-2.5 py-1.5 rounded-lg hover:bg-gray-100 transition-colors flex items-center gap-1"
-              style={{ color: 'var(--text-secondary)' }}
-              onClick={onShowMemberInfo}
-            >
-              <Users size={12} /> Info
-            </button>
-          )}
+        <div className="flex items-center gap-3 text-gray-400">
+          <Bell size={16} className="cursor-pointer hover:text-gray-600" />
+          <Users size={16} className="cursor-pointer hover:text-gray-600" onClick={onShowMemberInfo} />
+          <Search size={16} className="cursor-pointer hover:text-gray-600" />
         </div>
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-1 min-h-0">
+      <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-1 min-h-0 bg-white">
         {convMessages.length === 0 && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 mt-20">
-            <div className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Start the conversation</div>
-            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-              {conv?.type === 'dm' ? `Send a message to ${displayName}` : 'Be the first to say something'}
-            </div>
+          <div className="mt-auto mb-4">
+            <h1 className="text-3xl font-bold mb-2">Welcome to {channelPath}!</h1>
+            <p className="text-gray-500 text-sm">This is the start of the {channelPath} channel.</p>
           </div>
         )}
 
         {grouped.map(({ date, items }) => (
           <div key={date}>
-            {/* Date divider */}
-            <div className="flex items-center gap-3 my-3">
-              <div className="flex-1 border-t" style={{ borderColor: 'var(--border)' }} />
-              <span className="text-[11px] font-medium px-2" style={{ color: 'var(--text-tertiary)' }}>{formatDateDivider(items[0].created_at)}</span>
-              <div className="flex-1 border-t" style={{ borderColor: 'var(--border)' }} />
+            <div className="flex items-center gap-3 mt-4 mb-2">
+              <div className="flex-1 border-t border-gray-200" />
+              <span className="text-[10px] font-bold px-2 text-gray-400">{formatDateDivider(items[0].created_at)}</span>
+              <div className="flex-1 border-t border-gray-200" />
             </div>
 
             {items.map((msg, idx) => {
-              const isMine = msg.sender_id === user?.id
               const prevMsg = idx > 0 ? items[idx - 1] : null
-              const showSenderHeader = !prevMsg || prevMsg.sender_id !== msg.sender_id
+              const showSenderHeader = !prevMsg || prevMsg.sender_id !== msg.sender_id || (new Date(msg.created_at).getTime() - new Date(prevMsg.created_at).getTime() > 300000)
               const sender = employees.find(e => e.id === msg.sender_id)
               const isEditing = editingId === msg.id
 
-              // ── Right-aligned for Current User's Sent Messages ──
-              if (isMine) {
-                return (
-                  <div key={msg.id} className="flex justify-end group/msg mt-1 mb-0.5">
-                    <div className="flex flex-col items-end max-w-[72%]">
-                      {isEditing ? (
-                        <div className="flex flex-col gap-1.5 w-full min-w-[280px]">
-                          <textarea
-                            className="text-sm px-3 py-2 rounded-xl border resize-none outline-none focus:ring-2 focus:ring-gray-900/10"
-                            style={{ borderColor: 'var(--border-strong)', minHeight: 64 }}
-                            value={editBody}
-                            onChange={e => setEditBody(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit() }
-                              if (e.key === 'Escape') cancelEdit()
-                            }}
-                            autoFocus
-                          />
-                          <div className="flex items-center justify-end gap-1.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                            <button onClick={cancelEdit} className="px-2 py-0.5 rounded border hover:bg-gray-50 flex items-center gap-1">
-                              <XIcon size={10} /> Cancel
-                            </button>
-                            <button onClick={commitEdit} className="px-2 py-0.5 rounded bg-gray-900 text-white hover:bg-black flex items-center gap-1">
-                              <Check size={10} /> Save
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 group/bubble">
-                          {/* Edit button on hover */}
-                          <button
-                            className="opacity-0 group-hover/bubble:opacity-100 transition-opacity p-1 rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 flex-shrink-0"
-                            onClick={() => startEdit(msg)}
-                            title="Edit message"
-                          >
-                            <Pencil size={12} />
-                          </button>
-
-                          {/* Dark right bubble */}
-                          <div
-                            className="px-4 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed shadow-sm break-words"
-                            style={{ background: '#111827', color: '#f9fafb' }}
-                          >
-                            <p className="break-words whitespace-pre-wrap">
-                              {renderMessageText(msg.body, true)}
-                            </p>
-                            {msg.edited_at && (
-                              <span className="text-[10px] text-gray-400 block text-right mt-0.5">(edited)</span>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Timestamp and message status ticks */}
-                      {!isEditing && (
-                        <div className="flex items-center gap-1 mt-0.5 pr-1 text-[10px] text-gray-400">
-                          <span>{formatTime(msg.created_at)}</span>
-                          <MessageStatusTicks status={msg.status} />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              }
-
-              // ── Left-aligned for Received Messages ──
               return (
-                <div key={msg.id} className={`flex gap-2.5 group/msg ${showSenderHeader ? 'mt-3' : 'mt-1'}`}>
-                  {/* Avatar — only on first message in group */}
-                  <div className="w-8 flex-shrink-0 flex flex-col justify-start">
+                <div key={msg.id} className={`flex gap-3 group/msg ${showSenderHeader ? 'mt-3' : 'mt-0.5'} hover:bg-gray-50/50 -mx-4 px-4 py-0.5`}>
+                  <div className="w-10 flex-shrink-0 flex justify-center">
                     {showSenderHeader ? (
-                      <Avatar emp={sender || { first_name: msg.first_name, last_name: msg.last_name, avatar_url: msg.avatar_url }} size={32} />
+                      <Avatar emp={sender || { first_name: msg.first_name, last_name: msg.last_name, avatar_url: msg.avatar_url }} size={40} />
                     ) : (
-                      <div className="w-8" />
+                      <div className="w-10 opacity-0 group-hover/msg:opacity-100 text-[9px] text-gray-400 text-center pt-1.5">
+                        {formatTime(msg.created_at)}
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col items-start max-w-[72%]">
+                  <div className="flex flex-col items-start min-w-0 w-full">
                     {showSenderHeader && (
-                      <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      <div className="flex items-baseline gap-2 mb-0.5">
+                        <span className="text-[15px] font-medium text-gray-900 hover:underline cursor-pointer">
                           {msg.first_name || sender?.first_name} {msg.last_name || sender?.last_name}
                         </span>
-                        <span className="text-[10px]" style={{ color: 'var(--text-tertiary)' }}>
+                        <span className="text-xs text-gray-400">
                           {formatTime(msg.created_at)}
                         </span>
                       </div>
                     )}
 
-                    {/* Light left bubble */}
-                    <div
-                      className="px-4 py-2.5 rounded-2xl rounded-tl-sm text-sm leading-relaxed border shadow-sm"
-                      style={{
-                        background: 'var(--bg)',
-                        borderColor: 'var(--border)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <p className="break-words whitespace-pre-wrap">
-                        {renderMessageText(msg.body, false)}
-                      </p>
-                      {msg.edited_at && (
-                        <span className="text-[10px] text-gray-400 block mt-0.5">(edited)</span>
-                      )}
-                    </div>
-
-                    {!showSenderHeader && (
-                      <span className="text-[10px] text-gray-400 mt-0.5 pl-1">
-                        {formatTime(msg.created_at)}
-                      </span>
+                    {isEditing ? (
+                      <div className="flex flex-col gap-1.5 w-full mt-1">
+                        <textarea
+                          className="text-sm px-3 py-2 rounded border resize-none outline-none focus:ring-1 focus:ring-blue-500 bg-gray-50"
+                          style={{ minHeight: 44 }}
+                          value={editBody}
+                          onChange={e => setEditBody(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit() }
+                            if (e.key === 'Escape') cancelEdit()
+                          }}
+                          autoFocus
+                        />
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <span>escape to <span className="text-blue-500 cursor-pointer hover:underline" onClick={cancelEdit}>cancel</span></span>
+                          <span>•</span>
+                          <span>enter to <span className="text-blue-500 cursor-pointer hover:underline" onClick={commitEdit}>save</span></span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="group/bubble relative w-full pr-12">
+                        <p className="text-[15px] text-gray-800 break-words whitespace-pre-wrap leading-relaxed">
+                          {renderMessageText(msg.body)}
+                          {msg.edited_at && <span className="text-[10px] text-gray-400 ml-2">(edited)</span>}
+                        </p>
+                        
+                        {/* Edit button */}
+                        {msg.sender_id === user?.id && (
+                          <div className="absolute -top-3 right-0 opacity-0 group-hover/msg:opacity-100 bg-white border border-gray-200 rounded shadow-sm flex items-center p-0.5">
+                            <button
+                              className="p-1 rounded hover:bg-gray-100 text-gray-500"
+                              onClick={() => startEdit(msg)}
+                              title="Edit message"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -499,7 +428,7 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
         ))}
 
         {typingInConv.length > 0 && (
-          <div className="flex items-center gap-2 mt-2 ml-10 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+          <div className="flex items-center gap-2 mt-2 text-sm font-medium text-gray-500">
             <span className="flex gap-0.5">
               <span className="animate-bounce" style={{ animationDelay: '0ms' }}>•</span>
               <span className="animate-bounce" style={{ animationDelay: '100ms' }}>•</span>
@@ -508,87 +437,75 @@ export function ThreadView({ onShowMemberInfo }: { onShowMemberInfo?: () => void
             {typingInConv.join(', ')} {typingInConv.length === 1 ? 'is' : 'are'} typing…
           </div>
         )}
-        <div ref={bottomRef} />
+        <div ref={bottomRef} className="h-4" />
       </div>
 
-      {/* Composer at Bottom with Tagging popup */}
-      <div className="px-5 py-3 border-t flex-shrink-0 bg-white relative" style={{ borderColor: 'var(--border)' }}>
-        {/* Mentions popup */}
+      {/* Composer */}
+      <div className="px-4 pb-6 pt-1 bg-white relative shrink-0">
         {showMentions && mentionCandidates.length > 0 && (
-          <div
-            className="absolute bottom-full mb-2 left-5 w-64 max-h-48 overflow-y-auto rounded-xl border bg-white shadow-xl py-1 z-30 divide-y divide-gray-100"
-            style={{ borderColor: 'var(--border)' }}
-          >
-            <div className="px-3 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-              Tag a member
-            </div>
+          <div className="absolute bottom-full mb-2 left-4 w-64 max-h-48 overflow-y-auto rounded shadow-xl border border-gray-200 bg-white py-1 z-30">
             {mentionCandidates.map((emp, i) => (
               <div
                 key={emp.id}
                 onClick={() => insertMention(emp)}
-                className={`flex items-center gap-2 px-3 py-2 cursor-pointer text-xs transition-colors ${
-                  i === mentionIndex ? 'bg-violet-50 text-violet-900' : 'hover:bg-gray-50'
+                className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer text-sm transition-colors ${
+                  i === mentionIndex ? 'bg-gray-100' : 'hover:bg-gray-50'
                 }`}
               >
-                <Avatar emp={emp} size={22} />
-                <div className="flex-1 truncate">
-                  <span className="font-medium">{emp.first_name} {emp.last_name}</span>
-                  <span className="text-[10px] text-gray-400 ml-1.5 truncate">
-                    {emp.role || emp.department}
-                  </span>
-                </div>
+                <Avatar emp={emp} size={20} />
+                <span className="font-medium">{emp.first_name} {emp.last_name}</span>
               </div>
             ))}
           </div>
         )}
 
-        <div
-          className="flex items-end gap-2 rounded-2xl px-3 py-2 border transition-all focus-within:ring-2 focus-within:ring-gray-900/10"
-          style={{ borderColor: 'var(--border-strong)', background: 'var(--bg)' }}
-        >
-          {/* @ tag trigger button */}
-          <button
-            type="button"
-            onClick={() => {
-              setInput(prev => prev + '@')
-              setShowMentions(true)
-              inputRef.current?.focus()
-            }}
-            className="p-1 rounded-lg text-gray-400 hover:text-violet-600 hover:bg-violet-50 transition-colors flex-shrink-0 mb-0.5"
-            title="Tag someone (@)"
-          >
-            <AtSign size={16} />
+        <div className="flex items-start gap-2 bg-gray-100 rounded-lg px-3 py-2.5 focus-within:ring-2 ring-blue-500/50">
+          <button className="p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-200 mt-0.5">
+            <PlusCircle size={20} />
           </button>
-
+          
           <textarea
             ref={inputRef}
-            className="flex-1 resize-none text-sm leading-relaxed bg-transparent outline-none py-1"
-            style={{ color: 'var(--text-primary)', minHeight: 24, maxHeight: 120 }}
-            placeholder={`Message ${displayName}… (Type @ to tag)`}
+            className="flex-1 resize-none text-[15px] bg-transparent outline-none py-1 text-gray-800 placeholder-gray-500"
+            style={{ minHeight: 24, maxHeight: 120 }}
+            placeholder={`Message ${conv?.type === 'group' ? channelPath : displayName}`}
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             rows={1}
           />
 
-          <button
-            className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 transition-all active:scale-95"
-            style={{
-              background: input.trim() ? '#111827' : 'var(--bg-hover)',
-              color: input.trim() ? '#fff' : 'var(--text-tertiary)',
-            }}
-            onClick={handleSend}
-            disabled={!input.trim()}
-          >
-            <Send size={14} />
-          </button>
+          <div className="flex items-center gap-1 mt-0.5 relative">
+            {showEmojis && (
+              <div className="absolute bottom-full right-0 mb-2 w-48 bg-white border border-gray-200 rounded-lg shadow-xl p-2 grid grid-cols-5 gap-1 z-50">
+                {['😀','😂','🥰','😎','🤔','👍','👎','👏','🔥','🎉','❤️','✨','👀','🙌','💡'].map(e => (
+                  <button 
+                    key={e} 
+                    onClick={() => { setInput(p => p + e); setShowEmojis(false); setTimeout(() => inputRef.current?.focus(), 10) }} 
+                    className="text-xl hover:bg-gray-100 p-1 rounded"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button 
+              onClick={() => setShowEmojis(!showEmojis)}
+              className="p-1 text-gray-400 hover:text-gray-600 rounded"
+            >
+              <Smile size={20} />
+            </button>
+            <button 
+              onClick={startRecording}
+              className={`p-1 rounded transition-colors ${isRecording ? 'text-red-500 bg-red-50 animate-pulse' : 'text-gray-400 hover:text-gray-600'}`}
+              title={isRecording ? 'Listening...' : 'Voice input'}
+            >
+              <Mic size={20} />
+            </button>
+          </div>
         </div>
-        <p className="text-[10px] mt-1 ml-1" style={{ color: 'var(--text-tertiary)' }}>
-          Enter to send · Shift + Enter for new line · Type @ to mention
-        </p>
       </div>
 
-      {/* Group Edit Modal */}
       {showGroupEdit && conv?.type === 'group' && (
         <GroupEditModal
           conversation={conv}

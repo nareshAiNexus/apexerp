@@ -250,7 +250,7 @@ app.get('/api/chat/conversations', async (req, res) => {
 
   const result = await db.query(
     `SELECT
-       c.id, c.type, c.name, c.avatar_url, c.created_at,
+       c.id, c.type, c.name, c.avatar_url, c.created_at, c.parent_id, c.description,
        (SELECT body FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message,
        (SELECT created_at FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message_at,
        (SELECT sender_id FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_sender_id,
@@ -352,7 +352,7 @@ app.get('/api/chat/conversations/:id/messages', async (req, res) => {
 
 // ─── REST: POST /api/chat/conversations ──────────────────────────────────────
 app.post('/api/chat/conversations', async (req, res) => {
-  const { userId, members, name, type, avatar_url } = req.body
+  const { userId, members, name, type, avatar_url, parent_id, description } = req.body
   if (!userId || !members?.length) return res.status(400).json({ error: 'Missing required fields' })
 
   const client = await db.connect()
@@ -378,8 +378,8 @@ app.post('/api/chat/conversations', async (req, res) => {
     }
 
     const convRes = await client.query(
-      `INSERT INTO conversations (type, name, avatar_url, created_by) VALUES ($1, $2, $3, $4) RETURNING *`,
-      [convType, name || null, avatar_url || null, userId]
+      `INSERT INTO conversations (type, name, avatar_url, created_by, parent_id, description) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [convType, name || null, avatar_url || null, userId, parent_id || null, description || null]
     )
     const conv = convRes.rows[0]
 

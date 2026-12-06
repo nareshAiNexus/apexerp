@@ -27,6 +27,14 @@ export type Employee = {
   status: 'active' | 'on_leave' | 'terminated'
   avatar_url: string | null
   address: string | null
+  company: string | null
+  manager_id: string | null
+  job_title: string | null
+  job_position: string | null
+  work_address: string | null
+  work_location: string | null
+  work_mobile: string | null
+  tags: string[] | null
   created_at: string
 }
 

@@ -496,12 +496,12 @@ export function UserTickets({ user }: Props) {
         </div>
       ) : (
         /* ── Board view ── */
-        <div className="flex gap-4 overflow-x-auto pb-4">
+        <div className="flex gap-4 overflow-x-auto pb-4 w-full">
           {STATUSES.map(s => {
             const cfg = STATUS_CFG[s]
             const cols = filtered.filter(t => t.status === s)
             return (
-              <div key={s} className="flex flex-col min-w-[220px] w-[220px] shrink-0">
+              <div key={s} className="flex flex-col flex-1 min-w-[220px] shrink-0">
                 <div className="flex items-center justify-between px-3 py-2 mb-2 rounded-xl"
                   style={{ background: cfg.bg, border: `1px solid ${cfg.border}` }}>
                   <span className="text-xs font-semibold" style={{ color: cfg.text }}>{cfg.label}</span>
@@ -519,6 +519,14 @@ export function UserTickets({ user }: Props) {
               </div>
             )
           })}
+          
+          {/* Add custom state placeholder column */}
+          <div className="flex flex-col flex-1 min-w-[220px] shrink-0 opacity-50 hover:opacity-100 transition-opacity">
+            <button className="flex items-center justify-center gap-1.5 px-3 py-2 mb-2 rounded-xl border border-dashed border-gray-300 text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors w-full">
+              <Plus size={14} />
+              <span className="text-xs font-semibold">Add State</span>
+            </button>
+          </div>
         </div>
       )}
 

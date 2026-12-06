@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AttendanceIndexRouteImport } from './routes/attendance/index'
 import { Route as AuditsIndexRouteImport } from './routes/audits/index'
+import { Route as ContactsIndexRouteImport } from './routes/contacts/index'
 import { Route as EmployeesIndexRouteImport } from './routes/employees/index'
+import { Route as EmployeesEmployeeIdRouteImport } from './routes/employees/$employeeId'
 import { Route as InventoryIndexRouteImport } from './routes/inventory/index'
 import { Route as InventoryIdRouteImport } from './routes/inventory/$id'
 import { Route as LeaveIndexRouteImport } from './routes/leave/index'
@@ -21,6 +23,9 @@ import { Route as MessagesIndexRouteImport } from './routes/messages/index'
 import { Route as PayrollIndexRouteImport } from './routes/payroll/index'
 import { Route as PoliciesIndexRouteImport } from './routes/policies/index'
 import { Route as PoliciesPolicyIdRouteImport } from './routes/policies/$policyId'
+import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
+import { Route as ProjectsProjectIdRouteImport } from './routes/projects/$projectId'
+import { Route as ProjectsNewRouteImport } from './routes/projects/new'
 import { Route as TasksIndexRouteImport } from './routes/tasks/index'
 import { Route as TicketsIndexRouteImport } from './routes/tickets/index'
 
@@ -44,9 +49,19 @@ const AuditsIndexRoute = AuditsIndexRouteImport.update({
   path: '/audits/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactsIndexRoute = ContactsIndexRouteImport.update({
+  id: '/contacts/',
+  path: '/contacts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmployeesIndexRoute = EmployeesIndexRouteImport.update({
   id: '/employees/',
   path: '/employees/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmployeesEmployeeIdRoute = EmployeesEmployeeIdRouteImport.update({
+  id: '/employees/$employeeId',
+  path: '/employees/$employeeId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryIndexRoute = InventoryIndexRouteImport.update({
@@ -84,6 +99,21 @@ const PoliciesPolicyIdRoute = PoliciesPolicyIdRouteImport.update({
   path: '/policies/$policyId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsNewRoute = ProjectsNewRouteImport.update({
+  id: '/projects/new',
+  path: '/projects/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TasksIndexRoute = TasksIndexRouteImport.update({
   id: '/tasks/',
   path: '/tasks/',
@@ -98,32 +128,42 @@ const TicketsIndexRoute = TicketsIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/employees/$employeeId': typeof EmployeesEmployeeIdRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/attendance/': typeof AttendanceIndexRoute
   '/audits/': typeof AuditsIndexRoute
+  '/contacts/': typeof ContactsIndexRoute
   '/employees/': typeof EmployeesIndexRoute
   '/inventory/': typeof InventoryIndexRoute
   '/leave/': typeof LeaveIndexRoute
   '/messages/': typeof MessagesIndexRoute
   '/payroll/': typeof PayrollIndexRoute
   '/policies/': typeof PoliciesIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/tasks/': typeof TasksIndexRoute
   '/tickets/': typeof TicketsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/employees/$employeeId': typeof EmployeesEmployeeIdRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/attendance': typeof AttendanceIndexRoute
   '/audits': typeof AuditsIndexRoute
+  '/contacts': typeof ContactsIndexRoute
   '/employees': typeof EmployeesIndexRoute
   '/inventory': typeof InventoryIndexRoute
   '/leave': typeof LeaveIndexRoute
   '/messages': typeof MessagesIndexRoute
   '/payroll': typeof PayrollIndexRoute
   '/policies': typeof PoliciesIndexRoute
+  '/projects': typeof ProjectsIndexRoute
   '/tasks': typeof TasksIndexRoute
   '/tickets': typeof TicketsIndexRoute
 }
@@ -131,16 +171,21 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/employees/$employeeId': typeof EmployeesEmployeeIdRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/attendance/': typeof AttendanceIndexRoute
   '/audits/': typeof AuditsIndexRoute
+  '/contacts/': typeof ContactsIndexRoute
   '/employees/': typeof EmployeesIndexRoute
   '/inventory/': typeof InventoryIndexRoute
   '/leave/': typeof LeaveIndexRoute
   '/messages/': typeof MessagesIndexRoute
   '/payroll/': typeof PayrollIndexRoute
   '/policies/': typeof PoliciesIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/tasks/': typeof TasksIndexRoute
   '/tickets/': typeof TicketsIndexRoute
 }
@@ -149,48 +194,63 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/employees/$employeeId'
     | '/inventory/$id'
     | '/policies/$policyId'
+    | '/projects/$projectId'
+    | '/projects/new'
     | '/attendance/'
     | '/audits/'
+    | '/contacts/'
     | '/employees/'
     | '/inventory/'
     | '/leave/'
     | '/messages/'
     | '/payroll/'
     | '/policies/'
+    | '/projects/'
     | '/tasks/'
     | '/tickets/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
+    | '/employees/$employeeId'
     | '/inventory/$id'
     | '/policies/$policyId'
+    | '/projects/$projectId'
+    | '/projects/new'
     | '/attendance'
     | '/audits'
+    | '/contacts'
     | '/employees'
     | '/inventory'
     | '/leave'
     | '/messages'
     | '/payroll'
     | '/policies'
+    | '/projects'
     | '/tasks'
     | '/tickets'
   id:
     | '__root__'
     | '/'
     | '/login'
+    | '/employees/$employeeId'
     | '/inventory/$id'
     | '/policies/$policyId'
+    | '/projects/$projectId'
+    | '/projects/new'
     | '/attendance/'
     | '/audits/'
+    | '/contacts/'
     | '/employees/'
     | '/inventory/'
     | '/leave/'
     | '/messages/'
     | '/payroll/'
     | '/policies/'
+    | '/projects/'
     | '/tasks/'
     | '/tickets/'
   fileRoutesById: FileRoutesById
@@ -198,16 +258,21 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  EmployeesEmployeeIdRoute: typeof EmployeesEmployeeIdRoute
   InventoryIdRoute: typeof InventoryIdRoute
   PoliciesPolicyIdRoute: typeof PoliciesPolicyIdRoute
+  ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
+  ProjectsNewRoute: typeof ProjectsNewRoute
   AttendanceIndexRoute: typeof AttendanceIndexRoute
   AuditsIndexRoute: typeof AuditsIndexRoute
+  ContactsIndexRoute: typeof ContactsIndexRoute
   EmployeesIndexRoute: typeof EmployeesIndexRoute
   InventoryIndexRoute: typeof InventoryIndexRoute
   LeaveIndexRoute: typeof LeaveIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   PayrollIndexRoute: typeof PayrollIndexRoute
   PoliciesIndexRoute: typeof PoliciesIndexRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
   TasksIndexRoute: typeof TasksIndexRoute
   TicketsIndexRoute: typeof TicketsIndexRoute
 }
@@ -242,11 +307,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuditsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contacts/': {
+      id: '/contacts/'
+      path: '/contacts'
+      fullPath: '/contacts/'
+      preLoaderRoute: typeof ContactsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/employees/': {
       id: '/employees/'
       path: '/employees'
       fullPath: '/employees/'
       preLoaderRoute: typeof EmployeesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/employees/$employeeId': {
+      id: '/employees/$employeeId'
+      path: '/employees/$employeeId'
+      fullPath: '/employees/$employeeId'
+      preLoaderRoute: typeof EmployeesEmployeeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory/': {
@@ -298,6 +377,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesPolicyIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/$projectId': {
+      id: '/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof ProjectsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/new': {
+      id: '/projects/new'
+      path: '/projects/new'
+      fullPath: '/projects/new'
+      preLoaderRoute: typeof ProjectsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tasks/': {
       id: '/tasks/'
       path: '/tasks'
@@ -318,16 +418,21 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  EmployeesEmployeeIdRoute: EmployeesEmployeeIdRoute,
   InventoryIdRoute: InventoryIdRoute,
   PoliciesPolicyIdRoute: PoliciesPolicyIdRoute,
+  ProjectsProjectIdRoute: ProjectsProjectIdRoute,
+  ProjectsNewRoute: ProjectsNewRoute,
   AttendanceIndexRoute: AttendanceIndexRoute,
   AuditsIndexRoute: AuditsIndexRoute,
+  ContactsIndexRoute: ContactsIndexRoute,
   EmployeesIndexRoute: EmployeesIndexRoute,
   InventoryIndexRoute: InventoryIndexRoute,
   LeaveIndexRoute: LeaveIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   PayrollIndexRoute: PayrollIndexRoute,
   PoliciesIndexRoute: PoliciesIndexRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
   TasksIndexRoute: TasksIndexRoute,
   TicketsIndexRoute: TicketsIndexRoute,
 }

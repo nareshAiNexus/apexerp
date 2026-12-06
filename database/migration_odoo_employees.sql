@@ -1,0 +1,10 @@
+-- Odoo style employee fields
+ALTER TABLE employees 
+ADD COLUMN IF NOT EXISTS company TEXT,
+ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES employees(id),
+ADD COLUMN IF NOT EXISTS job_title TEXT,
+ADD COLUMN IF NOT EXISTS job_position TEXT,
+ADD COLUMN IF NOT EXISTS work_address TEXT,
+ADD COLUMN IF NOT EXISTS work_location TEXT,
+ADD COLUMN IF NOT EXISTS work_mobile TEXT,
+ADD COLUMN IF NOT EXISTS tags TEXT[];
